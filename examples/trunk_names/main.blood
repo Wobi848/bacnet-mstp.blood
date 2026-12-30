@@ -1,0 +1,47 @@
+namespace trunk_names
+
+/// The names of the devices on the trunk, read as station `station` through the serial device `path`.
+fn names_on_the_trunk(path: str, station: u8) -> Vec<str> needs { serial.System, std.sys.Threads, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, bacnet.Error, bacnet_mstp.BadSettings } {
+    let settings = bacnet_mstp.Settings { address: station, baud: 38400 }
+    let port = bacnet_mstp.Port.serial(path, settings.baud)
+    let monitor = bacnet_mstp.Monitor.new()
+    defer monitor.release()
+    let names: Vec<str> = []
+    provide { bacnet_mstp.Mstp(move port, settings, bacnet_mstp.StationOptions {}, monitor) } {
+        if monitor.wait_joined(10_000_000_000) == .Joined {
+            let client = bacnet.Client.new()
+            client.options.max_apdu = 480
+            let everyone = bacnet_mstp.address_of(bacnet_mstp.BROADCAST)
+            for device in bacnet.search(everyone, .Broadcast, 3_000_000_000)? {
+                names.push(client.read_name(device, device.id)?)
+            }
+        }
+    }
+    names
+}
+
+/// `trunk_names PORT STATION`: STATION is this program's own address on the trunk, one that nobody else has.
+pub fn main() -> u8 needs { std.sys.Threads, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Stdio, std.sys.Env } {
+    let arguments = std.os.args()
+    let station: Option<u64> = if arguments.len() == 2 { try std.text.parse_u64(arguments[1]) } else { .None }
+    if !(station is .Some(number) && number <= bacnet_mstp.MAX_MASTER.to_u64()) {
+        std.sys.Stdio.eprintln("usage: trunk_names PORT STATION, the own station from 0 to 127")
+        return 2
+    }
+    try {
+        provide { serial.System } {
+            for name in names_on_the_trunk(arguments[0], (station ?? 0).to_u8())? { std.sys.Stdio.write_out("$name\n")? }
+        }
+        0
+    } catch {
+        std.sys.IoError { path, kind } => complain("$path: $kind")
+        bacnet.Error.NoAnswer => complain("a device was found but did not answer")
+        bacnet_mstp.BadSettings.Address | bacnet_mstp.BadSettings.Baud | bacnet_mstp.BadSettings.MaxMaster | bacnet_mstp.BadSettings.MaxInfoFrames => complain("the settings of the station are out of range")
+        error => complain(error.show())
+    }
+}
+
+priv fn complain(text: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("trunk_names: $text")
+    1
+}

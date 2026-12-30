@@ -1,0 +1,23 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "bacnet"
+      url: "https://github.com/Wobi848/bacnet.blood.git"
+      version: "0.7.0"
+      ref: "refs/tags/v0.7.0"
+      commit: "9919856798cfac2e5f411b305f599bbbf7b1a573"
+      hash: "blake3:0eb1017da6f3a862bfa773ba2bf6426269e7bde2daa27c8af54e2d6c41a891ee"
+      caps: [.Clock, .Net]
+    }
+    LockedDep {
+      name: "serial"
+      url: "https://github.com/Wobi848/serial.blood.git"
+      version: "0.2.0"
+      ref: "refs/tags/v0.2.0"
+      commit: "cfba1b4fda0d2313aa76d40e92bdbdd00b26d7a8"
+      hash: "blake3:23094b5fbc41be575f7abb611db9ebe909228b7551b15780e9e3ae2afb760c7e"
+      caps: [.Fs]
+      allow_ffi: true
+    }
+  ]
+}
